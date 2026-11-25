@@ -1,0 +1,354 @@
+# Пользовательский пилотный профиль Wazuh SCA для РЕД ОС 8.
+# Это не официальный CIS Benchmark и не профиль сертификации ФСТЭК/ФСБ.
+# Профиль только оценивает конфигурацию и ничего не изменяет на хосте.
+
+policy:
+  id: "redos_security_baseline"
+  file: "redos_security_baseline.yml"
+  name: "RED OS 8 Security Baseline (lab pilot)"
+  description: "Пользовательская базовая оценка усиления защиты РЕД ОС 8 для лаборатории. Профиль не является официальным CIS Benchmark и не заменяет полноценную сертификационную проверку."
+  references:
+    - "https://documentation.wazuh.com/current/user-manual/capabilities/sec-config-assessment/how-to-configure.html"
+
+requirements:
+  title: "РЕД ОС"
+  description: "Применять профиль только к системам, идентифицируемым как RED OS."
+  condition: all
+  rules:
+    - "f:/etc/redos-release -> r:^RED OS"
+
+checks:
+  - id: 100000
+    title: "SELinux работает в режиме Enforcing"
+    description: "Проверяется фактический режим SELinux."
+    rationale: "Принудительный режим SELinux ограничивает действия процессов даже при компрометации отдельной службы."
+    remediation: "Исследовать причину иного режима. Возврат в Enforcing выполнять только после проверки политик, журналов отказов и тестирования рабочих служб."
+    compliance:
+      - redos_baseline: ["1.1"]
+    condition: all
+    rules:
+      - "c:getenforce -> r:^Enforcing$"
+
+  - id: 100001
+    title: "Загружена политика SELinux targeted"
+    description: "Проверяется имя загруженной политики SELinux."
+    rationale: "Единая целевая политика делает поведение системы предсказуемым и поддерживаемым."
+    remediation: "Проверить SELINUXTYPE в /etc/selinux/config и фактически загруженную политику; изменения выполнять по отдельной процедуре."
+    compliance:
+      - redos_baseline: ["1.2"]
+    condition: all
+    rules:
+      - "c:sestatus -> r:^Loaded policy name:\\s+targeted$"
+
+  - id: 100002
+    title: "Служба auditd активна и включена"
+    description: "Проверяются текущее состояние и автозапуск auditd."
+    rationale: "auditd обеспечивает сохранение событий аудита, необходимых для расследования и контроля изменений."
+    remediation: "Проверить состояние auditd, причины остановки и настройки автозапуска. Не перезапускать службу автоматически по результату SCA."
+    compliance:
+      - redos_baseline: ["2.1"]
+    condition: all
+    rules:
+      - "c:systemctl is-active auditd -> r:^active$"
+      - "c:systemctl is-enabled auditd -> r:^enabled$"
+
+  - id: 100003
+    title: "Служба rsyslog активна и включена"
+    description: "Проверяются текущее состояние и автозапуск rsyslog."
+    rationale: "Системный журнал необходим для диагностики и централизованного анализа событий."
+    remediation: "Проверить состояние rsyslog, его конфигурацию и автозапуск; устранить причину отказа после анализа зависимостей."
+    compliance:
+      - redos_baseline: ["2.2"]
+    condition: all
+    rules:
+      - "c:systemctl is-active rsyslog -> r:^active$"
+      - "c:systemctl is-enabled rsyslog -> r:^enabled$"
+
+  - id: 100004
+    title: "Служба chronyd активна и включена"
+    description: "Проверяются текущее состояние и автозапуск chronyd."
+    rationale: "Единый источник точного времени необходим для корреляции событий и проверки криптографических операций."
+    remediation: "Проверить доступность источников времени, состояние chronyd и автозапуск службы."
+    compliance:
+      - redos_baseline: ["3.1"]
+    condition: all
+    rules:
+      - "c:systemctl is-active chronyd -> r:^active$"
+      - "c:systemctl is-enabled chronyd -> r:^enabled$"
+
+  - id: 100005
+    title: "Системные часы синхронизированы"
+    description: "Проверяется фактическая синхронизация времени по данным timedatectl."
+    rationale: "Расхождение времени затрудняет расследование и может нарушать аутентификацию."
+    remediation: "Проверить chronyc sources, сетевую доступность NTP и состояние синхронизации; ручное изменение часов не выполнять без анализа."
+    compliance:
+      - redos_baseline: ["3.2"]
+    condition: all
+    rules:
+      - "c:timedatectl show -p NTPSynchronized --value -> r:^yes$"
+
+  - id: 100006
+    title: "Служба firewalld активна и включена"
+    description: "Проверяются текущее состояние и автозапуск firewalld."
+    rationale: "Межсетевой экран уменьшает доступность непредназначенных сетевых служб."
+    remediation: "Проверить причину остановки firewalld и согласовать правила перед включением, чтобы не нарушить работу контейнеров и системных служб."
+    compliance:
+      - redos_baseline: ["4.1"]
+    condition: all
+    rules:
+      - "c:systemctl is-active firewalld -> r:^active$"
+      - "c:systemctl is-enabled firewalld -> r:^enabled$"
+
+  - id: 100007
+    title: "Служба sshd активна и включена"
+    description: "Проверяются текущее состояние и автозапуск SSH-сервера."
+    rationale: "На управляемом сервере SSH должен работать предсказуемо и переживать перезагрузку."
+    remediation: "Если SSH должен быть разрешён ролью хоста, проверить sshd и его автозапуск; если не должен — согласовать отдельное исключение из профиля."
+    compliance:
+      - redos_baseline: ["5.1"]
+    condition: all
+    rules:
+      - "c:systemctl is-active sshd -> r:^active$"
+      - "c:systemctl is-enabled sshd -> r:^enabled$"
+
+  - id: 100008
+    title: "Для /tmp установлена опция nodev"
+    description: "Проверяются фактические параметры монтирования /tmp."
+    rationale: "Опция nodev запрещает использование специальных файлов устройств во временном каталоге."
+    remediation: "Добавить nodev в параметры /tmp только после проверки совместимости и оформить изменение через systemd/fstab."
+    compliance:
+      - redos_baseline: ["6.1"]
+    condition: all
+    rules:
+      - "c:findmnt --kernel /tmp -> r:nodev"
+
+  - id: 100009
+    title: "Для /tmp установлена опция nosuid"
+    description: "Проверяются фактические параметры монтирования /tmp."
+    rationale: "Опция nosuid предотвращает повышение привилегий через setuid/setgid-файлы во временном каталоге."
+    remediation: "Добавить nosuid в параметры /tmp после тестирования и закрепить настройку в конфигурации монтирования."
+    compliance:
+      - redos_baseline: ["6.2"]
+    condition: all
+    rules:
+      - "c:findmnt --kernel /tmp -> r:nosuid"
+
+  - id: 100010
+    title: "Для /dev/shm установлена опция nodev"
+    description: "Проверяются фактические параметры монтирования /dev/shm."
+    rationale: "Разделяемая память не должна содержать специальные файлы устройств."
+    remediation: "Добавить nodev в параметры монтирования /dev/shm через systemd/fstab после проверки зависимостей."
+    compliance:
+      - redos_baseline: ["6.3"]
+    condition: all
+    rules:
+      - "c:findmnt --kernel /dev/shm -> r:nodev"
+
+  - id: 100011
+    title: "Для /dev/shm установлена опция nosuid"
+    description: "Проверяются фактические параметры монтирования /dev/shm."
+    rationale: "Опция nosuid исключает исполнение setuid/setgid-файлов из разделяемой памяти."
+    remediation: "Добавить nosuid в параметры монтирования /dev/shm через systemd/fstab после проверки зависимостей."
+    compliance:
+      - redos_baseline: ["6.4"]
+    condition: all
+    rules:
+      - "c:findmnt --kernel /dev/shm -> r:nosuid"
+
+  - id: 100012
+    title: "Для /dev/shm установлена опция noexec"
+    description: "Проверяются фактические параметры монтирования /dev/shm."
+    rationale: "Запрет исполнения файлов из разделяемой памяти затрудняет запуск нежелательного кода."
+    remediation: "Проверить совместимость приложений, затем добавить noexec для /dev/shm; не применять автоматически на рабочих системах."
+    compliance:
+      - redos_baseline: ["6.5"]
+    condition: all
+    rules:
+      - "c:findmnt --kernel /dev/shm -> r:noexec"
+
+  - id: 100013
+    title: "Файл /etc/passwd имеет безопасные права и владельца"
+    description: "Ожидаются режим 644 и владелец root:root."
+    rationale: "Посторонняя запись в базу локальных учётных записей может привести к изменению параметров доступа."
+    remediation: "Проверить владельца и режим /etc/passwd; исправлять только после подтверждения отклонения от базовых значений."
+    compliance:
+      - redos_baseline: ["7.1"]
+    condition: all
+    rules:
+      - "c:stat -c %a:%U:%G /etc/passwd -> r:^644:root:root$"
+
+  - id: 100014
+    title: "Файл /etc/shadow имеет безопасные права и владельца"
+    description: "Допускаются режимы 0, 600 или 640 и владелец root:root."
+    rationale: "Хеши паролей не должны быть доступны непривилегированным пользователям."
+    remediation: "Проверить владельца и режим /etc/shadow с учётом принятой в системе модели доступа; не раскрывать содержимое файла."
+    compliance:
+      - redos_baseline: ["7.2"]
+    condition: all
+    rules:
+      - "c:stat -c %a:%U:%G /etc/shadow -> r:^0:root:root$|^600:root:root$|^640:root:root$"
+
+  - id: 100015
+    title: "Файл /etc/group имеет безопасные права и владельца"
+    description: "Ожидаются режим 644 и владелец root:root."
+    rationale: "Несанкционированное изменение групп может предоставить дополнительные привилегии."
+    remediation: "Проверить владельца и режим /etc/group; восстановить базовые значения при подтверждённом отклонении."
+    compliance:
+      - redos_baseline: ["7.3"]
+    condition: all
+    rules:
+      - "c:stat -c %a:%U:%G /etc/group -> r:^644:root:root$"
+
+  - id: 100016
+    title: "Файл /etc/gshadow имеет безопасные права и владельца"
+    description: "Допускаются режимы 0, 600 или 640 и владелец root:root."
+    rationale: "Защищённые данные групп не должны быть доступны непривилегированным пользователям."
+    remediation: "Проверить владельца и режим /etc/gshadow; не раскрывать содержимое файла при диагностике."
+    compliance:
+      - redos_baseline: ["7.4"]
+    condition: all
+    rules:
+      - "c:stat -c %a:%U:%G /etc/gshadow -> r:^0:root:root$|^600:root:root$|^640:root:root$"
+
+  - id: 100017
+    title: "Конфигурация sshd имеет безопасные права и владельца"
+    description: "Допускаются режимы 600 или 640 и владелец root:root."
+    rationale: "Ограничение записи защищает параметры SSH от изменения непривилегированными пользователями."
+    remediation: "Проверить владельца и режим /etc/ssh/sshd_config; не ослаблять права ради диагностики."
+    compliance:
+      - redos_baseline: ["7.5"]
+    condition: all
+    rules:
+      - "c:stat -c %a:%U:%G /etc/ssh/sshd_config -> r:^600:root:root$|^640:root:root$"
+
+  - id: 100018
+    title: "Файл /etc/sudoers имеет безопасные права и владельца"
+    description: "Ожидаются режим 440 и владелец root:root."
+    rationale: "Несанкционированное изменение sudoers может предоставить полный контроль над системой."
+    remediation: "Проверить /etc/sudoers и включённые файлы; редактирование выполнять только через visudo после резервного копирования."
+    compliance:
+      - redos_baseline: ["7.6"]
+    condition: all
+    rules:
+      - "c:stat -c %a:%U:%G /etc/sudoers -> r:^440:root:root$"
+
+  - id: 100019
+    title: "ASLR настроен в полном режиме"
+    description: "Ожидается kernel.randomize_va_space = 2."
+    rationale: "Рандомизация адресного пространства затрудняет эксплуатацию ошибок работы с памятью."
+    remediation: "Исследовать причину иного значения и задать kernel.randomize_va_space=2 через постоянную конфигурацию sysctl после тестирования."
+    compliance:
+      - redos_baseline: ["8.1"]
+    condition: all
+    rules:
+      - "c:sysctl -n kernel.randomize_va_space -> r:^2$"
+
+  - id: 100020
+    title: "ICMP Redirect не принимаются"
+    description: "Ожидается значение 0 для all.accept_redirects и default.accept_redirects."
+    rationale: "Отказ от ICMP Redirect уменьшает риск нежелательного изменения маршрутов."
+    remediation: "Проверить требования маршрутизации и задать оба значения 0 через постоянную конфигурацию sysctl, если это совместимо с ролью хоста."
+    compliance:
+      - redos_baseline: ["8.2"]
+    condition: all
+    rules:
+      - "c:sysctl -n net.ipv4.conf.all.accept_redirects -> r:^0$"
+      - "c:sysctl -n net.ipv4.conf.default.accept_redirects -> r:^0$"
+
+  - id: 100021
+    title: "ICMP Redirect не отправляются"
+    description: "Ожидается значение 0 для all.send_redirects и default.send_redirects."
+    rationale: "Хост, не выполняющий соответствующую функцию маршрутизатора, не должен отправлять ICMP Redirect."
+    remediation: "Проверить роль хоста и задать оба значения 0 через постоянную конфигурацию sysctl; не менять ip_forward автоматически."
+    compliance:
+      - redos_baseline: ["8.3"]
+    condition: all
+    rules:
+      - "c:sysctl -n net.ipv4.conf.all.send_redirects -> r:^0$"
+      - "c:sysctl -n net.ipv4.conf.default.send_redirects -> r:^0$"
+
+  - id: 100022
+    title: "Включена проверка обратного пути"
+    description: "Для all.rp_filter и default.rp_filter допускаются значения 1 или 2."
+    rationale: "Strict или loose reverse path filtering помогает отбрасывать пакеты с подозрительным источником; loose-режим учитывает асимметричную маршрутизацию."
+    remediation: "Выбрать значение 1 или 2 с учётом маршрутизации и закрепить его в sysctl; значение 0 требует отдельного обоснования."
+    compliance:
+      - redos_baseline: ["8.4"]
+    condition: all
+    rules:
+      - "c:sysctl -n net.ipv4.conf.all.rp_filter -> r:^1$|^2$"
+      - "c:sysctl -n net.ipv4.conf.default.rp_filter -> r:^1$|^2$"
+
+  - id: 100023
+    title: "Сроки действия паролей заданы в login.defs"
+    description: "Ожидаются PASS_MAX_DAYS <= 365, PASS_MIN_DAYS >= 1 и PASS_WARN_AGE >= 7."
+    rationale: "Ограничение срока действия и предупреждение пользователя снижают риск длительного использования скомпрометированного пароля."
+    remediation: "Согласовать парольную политику, изменить /etc/login.defs и отдельно оценить существующие учётные записи; автоматическая смена паролей не входит в SCA."
+    compliance:
+      - redos_baseline: ["9.1"]
+    condition: all
+    rules:
+      - "f:/etc/login.defs -> n:^\\s*PASS_MAX_DAYS\\s+(\\d+) compare <= 365"
+      - "f:/etc/login.defs -> n:^\\s*PASS_MAX_DAYS\\s+(\\d+) compare > 0"
+      - "f:/etc/login.defs -> n:^\\s*PASS_MIN_DAYS\\s+(\\d+) compare >= 1"
+      - "f:/etc/login.defs -> n:^\\s*PASS_WARN_AGE\\s+(\\d+) compare >= 7"
+
+  - id: 100024
+    title: "Настроены требования к качеству пароля"
+    description: "Ожидаются minlen >= 14, значения -1 для dcredit/ucredit/lcredit/ocredit, а также использование pam_pwquality.so."
+    rationale: "Длина и разнообразие символов повышают стойкость паролей к подбору."
+    remediation: "Согласовать политику и настроить pwquality через authselect и /etc/security/pwquality.conf. Проверить возможность смены пароля администратором до широкого применения."
+    compliance:
+      - redos_baseline: ["9.2"]
+    condition: all
+    rules:
+      - "f:/etc/security/pwquality.conf -> n:^\\s*minlen\\s*=\\s*(\\d+) compare >= 14"
+      - "f:/etc/security/pwquality.conf -> r:^\\s*dcredit\\s*=\\s*-1\\s*$"
+      - "f:/etc/security/pwquality.conf -> r:^\\s*ucredit\\s*=\\s*-1\\s*$"
+      - "f:/etc/security/pwquality.conf -> r:^\\s*lcredit\\s*=\\s*-1\\s*$"
+      - "f:/etc/security/pwquality.conf -> r:^\\s*ocredit\\s*=\\s*-1\\s*$"
+      - "f:/etc/pam.d/password-auth -> r:pam_pwquality.so"
+      - "f:/etc/pam.d/system-auth -> r:pam_pwquality.so"
+
+  - id: 100025
+    title: "Настроена блокировка после неудачных попыток входа"
+    description: "Ожидаются deny от 1 до 5, fail_interval >= 900, unlock_time >= 900 и использование pam_faillock.so."
+    rationale: "Временная блокировка ограничивает интерактивный подбор пароля; ненулевой unlock_time уменьшает риск постоянной блокировки учётной записи."
+    remediation: "Настроить faillock через authselect после тестирования на отдельной учётной записи. Предусмотреть безопасную процедуру разблокировки администратора."
+    compliance:
+      - redos_baseline: ["9.3"]
+    condition: all
+    rules:
+      - "f:/etc/security/faillock.conf -> n:^\\s*deny\\s*=\\s*(\\d+) compare <= 5"
+      - "f:/etc/security/faillock.conf -> n:^\\s*deny\\s*=\\s*(\\d+) compare >= 1"
+      - "f:/etc/security/faillock.conf -> n:^\\s*fail_interval\\s*=\\s*(\\d+) compare >= 900"
+      - "f:/etc/security/faillock.conf -> n:^\\s*unlock_time\\s*=\\s*(\\d+) compare >= 900"
+      - "f:/etc/pam.d/password-auth -> r:pam_faillock.so"
+      - "f:/etc/pam.d/system-auth -> r:pam_faillock.so"
+
+  - id: 100026
+    title: "Прямой вход root по SSH запрещён"
+    description: "Проверяется эффективная конфигурация sshd: PermitRootLogin no."
+    rationale: "Запрет прямого входа root обеспечивает атрибуцию действий отдельным административным учётным записям."
+    remediation: "Перед изменением убедиться в наличии проверенного административного доступа и работоспособного механизма повышения привилегий, затем настроить PermitRootLogin no."
+    compliance:
+      - redos_baseline: ["5.2"]
+    condition: all
+    rules:
+      - "c:sshd -T -C user=root -> r:^PermitRootLogin no$"
+
+  - id: 100027
+    title: "Настроены базовые ограничения SSH-аутентификации"
+    description: "Проверяются MaxAuthTries <= 4, запрет пустых паролей, IgnoreRhosts, запрет HostbasedAuthentication и PermitUserEnvironment."
+    rationale: "Ограничения уменьшают вероятность подбора учётных данных и использования небезопасных механизмов аутентификации."
+    remediation: "Проверить эффективную конфигурацию sshd, согласовать изменения с административным доступом и применять через конфигурационный файл с последующей проверкой sshd -t."
+    compliance:
+      - redos_baseline: ["5.3"]
+    condition: all
+    rules:
+      - "c:sshd -T -C user=root -> n:^\\s*MaxAuthTries\\s+(\\d+) compare <= 4"
+      - "c:sshd -T -C user=root -> n:^\\s*MaxAuthTries\\s+(\\d+) compare >= 1"
+      - "c:sshd -T -C user=root -> r:^PermitEmptyPasswords no$"
+      - "c:sshd -T -C user=root -> r:^IgnoreRhosts yes$"
+      - "c:sshd -T -C user=root -> r:^HostbasedAuthentication no$"
+      - "c:sshd -T -C user=root -> r:^PermitUserEnvironment no$"

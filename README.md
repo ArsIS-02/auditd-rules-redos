@@ -36,6 +36,7 @@ auditd-rules-redos/
 │   └── verify.sh                 # проверка загруженных правил (+ --test)
 ├── wazuh/
 │   ├── local_rules.xml           # правила Wazuh по ключам аудита
+│   ├── sca/                      # RED OS Security Baseline: профиль, rollout, результаты
 │   └── README.md
 ├── graylog/
 │   └── pipeline-rules.md         # извлечение key/auid/syscall в поля
