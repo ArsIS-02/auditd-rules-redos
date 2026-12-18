@@ -68,7 +68,7 @@ echo "1. aarch64: чистая установка"
 setup
 AUDIT_ARCH=aarch64 bash "$REPO/deploy/deploy.sh" > "$T/out" 2>&1; rc=$?
 check "код возврата 0" test $rc -eq 0
-check "в ядре 56 правил" test "$(kernel_count)" -eq 56
+check "в ядре 57 правил" test "$(kernel_count)" -eq 57
 check "старый файл убран из rules.d" test ! -e "$T/etc/rules.d/audit.rules"
 check "старый файл есть в бэкапе" test -n "$(find "$T/backup" -name audit.rules -path '*rules.d*')"
 rm -rf "$T"
@@ -77,7 +77,7 @@ echo "2. x86_64, SELinux Enforcing"
 setup
 STUB_SELINUX=Enforcing AUDIT_ARCH=x86_64 bash "$REPO/deploy/deploy.sh" > "$T/out" 2>&1; rc=$?
 check "код возврата 0" test $rc -eq 0
-check "в ядре 61 правило" test "$(kernel_count)" -eq 61
+check "в ядре 62 правила" test "$(kernel_count)" -eq 62
 rm -rf "$T"
 
 echo "3. x86_64, SELinux Disabled — subj_type вырезаются"

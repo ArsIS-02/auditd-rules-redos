@@ -108,6 +108,13 @@
 # ------------------------------------------------------------------------------
 # 8. Файловые операции пользователей (старые и *at-варианты)
 # ------------------------------------------------------------------------------
+# 18.12.2026 (redosrp16): исключение контейнерных процессов из шумных файловых правил.
+# У контейнеров auid наследуется от сессии (>=1000), поэтому opensearch/indexer
+# и другие podman-контейнеры давали ~10 тыс. событий/мин на рутинных операциях
+# с файлами сегментов. Требует SELinux Enforcing/Permissive (deploy.sh срежет
+# строку, если SELinux выключен). Аудит пользователей хоста не затрагивается.
+-a never,exit -F arch=b64 -S rename,rmdir,unlink,unlinkat,renameat,renameat2,mkdir,mkdirat,link,linkat,symlink,symlinkat,chmod,fchmod,fchmodat,chown,fchown,fchownat,lchown -F subj_type=container_t
+
 -a always,exit -F arch=b64 -S chmod,fchmod,fchmodat -F auid>=1000 -F auid!=-1 -F key=perm_modification
 -a always,exit -F arch=b64 -S chown,fchown,fchownat,lchown -F auid>=1000 -F auid!=-1 -F key=perm_modification
 # Ключ исторически называется file_deletion, но включает и переименование
