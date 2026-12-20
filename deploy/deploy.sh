@@ -18,6 +18,10 @@
 # ==============================================================================
 set -Eeuo pipefail
 
+# Правила auditd — ASCII. Фиксированная локаль также исключает повреждение
+# переменных в Bash 3.2 при разборе BASH_REMATCH в UTF-8-окружении.
+export LC_ALL=C
+
 # --- Пути и команды (переопределяются через окружение — нужно для тестов) -----
 RULES_D="${AUDIT_RULES_D:-/etc/audit/rules.d}"
 AUDIT_RULES="${AUDIT_RULES_FILE:-/etc/audit/audit.rules}"
